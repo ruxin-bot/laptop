@@ -1,0 +1,57 @@
+<launch>
+  <!-- 播放原始 bag + YOLO26-seg 实时检测 + rviz 可视化 -->
+  <!-- roslaunch yolo26_detection play_with_detection.launch -->
+
+  <arg name="bag_path" default="/media/rain/jetson-data/bags/raw_20260524_165817.bag"/>
+  <arg name="rate" default="1.0"/>
+  <arg name="start" default="0"/>
+  <arg name="rviz" default="true"/>
+  <arg name="play_bag" default="false"/>
+  <arg name="loop" default="false"/>
+  <arg name="device" default="auto"/>
+  <arg name="model_path" default="/home/rain/yolo26n-seg.pt"/>
+  <arg name="conf_threshold" default="0.5"/>
+  <arg name="inference_every_n" default="2"/>
+  <arg name="publish_vis" default="true"/>
+  <arg name="imgsz" default="640"/>
+  <arg name="time_tolerance" default="0.15"/>
+  <arg name="extra_play_args" default=""/>
+
+  <!-- 1. YOLO26-seg 过滤节点 -->
+  <include file="$(find yolo26_detection)/launch/yolo26_seg_bag.launch">
+    <arg name="device" value="$(arg device)"/>
+    <arg name="model_path" value="$(arg model_path)"/>
+    <arg name="conf_threshold" value="$(arg conf_threshold)"/>
+    <arg name="inference_every_n" value="$(arg inference_every_n)"/>
+    <arg name="publish_vis" value="$(arg publish_vis)"/>
+    <arg name="imgsz" value="$(arg imgsz)"/>
+    <arg name="time_tolerance" value="$(arg time_tolerance)"/>
+  </include>
+
+  <!-- 2. CustomMsg → PointCloud2 转换: RViz 同时看原始和过滤后点云 -->
+  <node pkg="yolo26_detection" type="livox_to_pointcloud2.py" name="raw_livox_converter"
+        output="log">
+    <param name="topic_in" value="/livox/lidar"/>
+    <param name="topic_out" value="/livox/lidar_raw_pc2"/>
+  </node>
+
+  <node pkg="yolo26_detection" type="livox_to_pointcloud2.py" name="filtered_livox_converter"
+        output="log">
+    <param name="topic_in" value="/livox/lidar_filtered"/>
+    <param name="topic_out" value="/livox/lidar_filtered_pc2"/>
+  </node>
+
+  <!-- 3. rviz: 点云 + 检测画面 -->
+  <node pkg="rviz" type="rviz" name="rviz"
+        args="-d $(find yolo26_detection)/rviz/detection_view.rviz"
+        if="$(arg rviz)"/>
+
+  <!-- 4. 默认不自动播放 bag；验收时可另开终端手动 rosbag play 原始 bag -->
+  <node pkg="rosbag" type="play" name="bag_player"
+        args="$(arg bag_path) --clock --rate=$(arg rate) --start=$(arg start) $(arg extra_play_args)"
+        if="$(eval play_bag and not loop)"/>
+
+  <node pkg="rosbag" type="play" name="bag_player"
+        args="$(arg bag_path) --clock --rate=$(arg rate) --start=$(arg start) --loop $(arg extra_play_args)"
+        if="$(eval play_bag and loop)"/>
+</launch>

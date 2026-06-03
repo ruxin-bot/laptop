@@ -1,0 +1,32 @@
+<launch>
+  <!-- 方案A: 播放已过滤 bag + rviz 可视化 -->
+  <!-- roslaunch yolo26_detection play_filtered_bag.launch -->
+
+  <arg name="bag_path" default="/media/rain/jetson-data/bags/raw_20260524_165817_filtered.bag"/>
+  <arg name="rate" default="1.0"/>
+  <arg name="start" default="0"/>
+  <arg name="loop" default="false"/>
+  <arg name="rviz" default="true"/>
+
+  <!-- rviz -->
+  <node pkg="rviz" type="rviz" name="rviz"
+        args="-d $(find yolo26_detection)/rviz/filtered_lidar.rviz"
+        if="$(arg rviz)"/>
+
+  <!-- CustomMsg → PointCloud2 转换 (rviz 才能显示) -->
+  <node pkg="yolo26_detection" type="livox_to_pointcloud2.py" name="livox_converter"
+        output="log"/>
+
+  <!-- 播放 bag -->
+  <node pkg="rosbag" type="play" name="filtered_bag_player"
+        args="$(arg bag_path) --clock --rate=$(arg rate) --start=$(arg start)"
+        if="$(eval not loop)">
+    <remap from="/livox/lidar" to="/livox/lidar_filtered"/>
+  </node>
+
+  <node pkg="rosbag" type="play" name="filtered_bag_player"
+        args="$(arg bag_path) --clock --rate=$(arg rate) --start=$(arg start) --loop"
+        if="$(arg loop)">
+    <remap from="/livox/lidar" to="/livox/lidar_filtered"/>
+  </node>
+</launch>

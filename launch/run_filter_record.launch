@@ -1,0 +1,36 @@
+<launch>
+  <!-- 方案B: 实时过滤 + 播放原始 bag + 录制过滤结果到外接盘 -->
+  <!-- roslaunch yolo26_detection run_filter_record.launch -->
+
+  <arg name="bag_path" default="/media/rain/jetson-data/bags/raw_20260524_165817.bag"/>
+  <arg name="output_dir" default="/media/rain/jetson-data/bags"/>
+  <arg name="output_name" default="filtered_output"/>
+  <arg name="device" default="auto"/>
+  <arg name="model_path" default="/home/rain/yolo26n-seg.pt"/>
+  <arg name="conf_threshold" default="0.5"/>
+  <arg name="inference_every_n" default="2"/>
+  <arg name="publish_vis" default="true"/>
+  <arg name="imgsz" default="640"/>
+  <arg name="time_tolerance" default="0.15"/>
+
+  <!-- 1. YOLO26-seg 过滤节点 -->
+  <include file="$(find yolo26_detection)/launch/yolo26_seg_bag.launch">
+    <arg name="device" value="$(arg device)"/>
+    <arg name="model_path" value="$(arg model_path)"/>
+    <arg name="conf_threshold" value="$(arg conf_threshold)"/>
+    <arg name="inference_every_n" value="$(arg inference_every_n)"/>
+    <arg name="publish_vis" value="$(arg publish_vis)"/>
+    <arg name="imgsz" value="$(arg imgsz)"/>
+    <arg name="time_tolerance" value="$(arg time_tolerance)"/>
+  </include>
+
+  <!-- 2. 录制过滤后的数据到外接盘 -->
+  <node pkg="rosbag" type="record" name="filter_recorder"
+        args="record /livox/lidar_filtered /csi_camera/image_raw /livox/imu /yolo26/masks /yolo26/visualization /yolo26/detections
+              -o $(arg output_dir)/$(arg output_name)
+              --buffsize=4096 --chunksize=4096"/>
+
+  <!-- 3. 播放原始 bag -->
+  <node pkg="rosbag" type="play" name="raw_bag_player"
+        args="$(arg bag_path) --clock"/>
+</launch>

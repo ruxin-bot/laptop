@@ -1,0 +1,35 @@
+<launch>
+  <!-- YOLO26-seg + LiDAR 动态点过滤 -->
+  <!-- 使用方式: 1.roslaunch本文件 2.rosbag play原bag 3.FAST-LIVO2用/livox/lidar_filtered -->
+
+  <arg name="model_path" default="/home/rain/yolo26n-seg.pt"/>
+  <arg name="conf_threshold" default="0.5"/>
+  <arg name="inference_every_n" default="2"/>
+  <arg name="device" default="auto"/>
+  <arg name="publish_vis" default="true"/>
+  <arg name="imgsz" default="640"/>
+  <arg name="time_tolerance" default="0.15"/>
+  <arg name="image_topic" default="/csi_camera/image_raw"/>
+  <arg name="lidar_topic" default="/livox/lidar"/>
+  <arg name="filtered_lidar_topic" default="/livox/lidar_filtered"/>
+  <arg name="mask_topic" default="/yolo26/masks"/>
+  <arg name="vis_topic" default="/yolo26/visualization"/>
+  <arg name="detections_topic" default="/yolo26/detections"/>
+
+  <node name="yolo26_lidar_filter" pkg="yolo26_detection"
+        type="yolo26_seg_node.py" output="screen">
+    <param name="model_path" value="$(arg model_path)"/>
+    <param name="conf_threshold" value="$(arg conf_threshold)"/>
+    <param name="inference_every_n" value="$(arg inference_every_n)"/>
+    <param name="device" value="$(arg device)"/>
+    <param name="publish_vis" value="$(arg publish_vis)"/>
+    <param name="time_tolerance" value="$(arg time_tolerance)"/>
+    <param name="imgsz" value="$(arg imgsz)"/>
+    <param name="image_topic" value="$(arg image_topic)"/>
+    <param name="lidar_topic" value="$(arg lidar_topic)"/>
+    <param name="filtered_lidar_topic" value="$(arg filtered_lidar_topic)"/>
+    <param name="mask_topic" value="$(arg mask_topic)"/>
+    <param name="vis_topic" value="$(arg vis_topic)"/>
+    <param name="detections_topic" value="$(arg detections_topic)"/>
+  </node>
+</launch>

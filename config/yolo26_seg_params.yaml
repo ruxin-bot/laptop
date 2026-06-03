@@ -1,0 +1,10 @@
+# YOLO26-seg LiDAR Filter 参数配置
+# 2026-06-03 | 笔记本端 (GTX 1650 4GB)
+
+model_path: "/home/rain/yolo26n-seg.pt"
+conf_threshold: 0.5
+time_tolerance: 0.15
+inference_every_n: 2
+device: "auto"
+imgsz: 640
+publish_vis: true

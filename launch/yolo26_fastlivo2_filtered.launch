@@ -1,0 +1,95 @@
+<launch>
+  <!-- YOLO26-seg dynamic point filtering + FAST-LIVO2.
+       FAST-LIVO2 is started the same way as fast_livo/mapping_mid360s.launch.
+       When use_filtered_lidar=true, only the laserMapping node remaps
+       /livox/lidar to /livox/lidar_filtered. -->
+
+  <arg name="bag_path" default="/media/rain/jetson-data/bags/raw_20260524_165817.bag"/>
+  <arg name="rate" default="1.0"/>
+  <arg name="start" default="0"/>
+  <arg name="loop" default="false"/>
+  <arg name="play_bag" default="false"/>
+  <arg name="extra_play_args" default=""/>
+
+  <arg name="device" default="auto"/>
+  <arg name="model_path" default="/home/rain/yolo26n-seg.pt"/>
+  <arg name="conf_threshold" default="0.5"/>
+  <arg name="inference_every_n" default="2"/>
+  <arg name="publish_vis" default="true"/>
+  <arg name="imgsz" default="640"/>
+  <arg name="time_tolerance" default="0.15"/>
+  <arg name="use_sim_time" default="false"/>
+  <arg name="use_filtered_lidar" default="true"/>
+
+  <arg name="fast_rviz" default="true"/>
+  <arg name="debug_rviz" default="false"/>
+  <arg name="pcd_save_en" default="false"/>
+  <arg name="colmap_output_en" default="false"/>
+
+  <param name="/use_sim_time" value="$(arg use_sim_time)"/>
+
+  <!-- 1. Optional YOLO26-seg: /livox/lidar + image -> /livox/lidar_filtered -->
+  <group if="$(arg use_filtered_lidar)">
+    <include file="$(find yolo26_detection)/launch/yolo26_seg_bag.launch">
+      <arg name="device" value="$(arg device)"/>
+      <arg name="model_path" value="$(arg model_path)"/>
+      <arg name="conf_threshold" value="$(arg conf_threshold)"/>
+      <arg name="inference_every_n" value="$(arg inference_every_n)"/>
+      <arg name="publish_vis" value="$(arg publish_vis)"/>
+      <arg name="imgsz" value="$(arg imgsz)"/>
+      <arg name="time_tolerance" value="$(arg time_tolerance)"/>
+      <arg name="image_topic" value="/csi_camera/image_raw"/>
+      <arg name="lidar_topic" value="/livox/lidar"/>
+      <arg name="filtered_lidar_topic" value="/livox/lidar_filtered"/>
+    </include>
+  </group>
+
+  <!-- 2. Optional debug PointCloud2 conversions for RViz inspection. -->
+  <node pkg="yolo26_detection" type="livox_to_pointcloud2.py" name="raw_livox_converter"
+        output="log">
+    <param name="topic_in" value="/livox/lidar"/>
+    <param name="topic_out" value="/livox/lidar_raw_pc2"/>
+  </node>
+
+  <node pkg="yolo26_detection" type="livox_to_pointcloud2.py" name="filtered_livox_converter"
+        output="log">
+    <param name="topic_in" value="/livox/lidar_filtered"/>
+    <param name="topic_out" value="/livox/lidar_filtered_pc2"/>
+  </node>
+
+  <!-- 3. FAST-LIVO2 params: same base config as mapping_mid360s.launch. -->
+  <rosparam command="load" file="$(find fast_livo)/config/mid360s.yaml"/>
+  <param name="pcd_save/pcd_save_en" value="$(arg pcd_save_en)"/>
+  <param name="pcd_save/colmap_output_en" value="$(arg colmap_output_en)"/>
+
+  <!-- 4. FAST-LIVO2 consumes original image/IMU and either raw or filtered LiDAR. -->
+  <node pkg="fast_livo" type="fastlivo_mapping" name="laserMapping" output="screen"
+        if="$(arg use_filtered_lidar)">
+    <rosparam file="$(find fast_livo)/config/camera_imx219.yaml"/>
+    <remap from="/livox/lidar" to="/livox/lidar_filtered"/>
+  </node>
+
+  <node pkg="fast_livo" type="fastlivo_mapping" name="laserMapping" output="screen"
+        unless="$(arg use_filtered_lidar)">
+    <rosparam file="$(find fast_livo)/config/camera_imx219.yaml"/>
+  </node>
+
+  <group if="$(arg fast_rviz)">
+    <node launch-prefix="nice" pkg="rviz" type="rviz" name="fast_livo_rviz"
+          args="-d $(find fast_livo)/rviz_cfg/fast_livo2.rviz"/>
+  </group>
+
+  <group if="$(arg debug_rviz)">
+    <node pkg="rviz" type="rviz" name="yolo26_debug_rviz"
+          args="-d $(find yolo26_detection)/rviz/detection_view.rviz"/>
+  </group>
+
+  <!-- 5. Default: do not play the bag. Start rosbag manually, or set play_bag:=true. -->
+  <node pkg="rosbag" type="play" name="bag_player"
+        args="$(arg bag_path) --clock --rate=$(arg rate) --start=$(arg start) $(arg extra_play_args)"
+        if="$(eval play_bag and not loop)"/>
+
+  <node pkg="rosbag" type="play" name="bag_player"
+        args="$(arg bag_path) --clock --rate=$(arg rate) --start=$(arg start) --loop $(arg extra_play_args)"
+        if="$(eval play_bag and loop)"/>
+</launch>
